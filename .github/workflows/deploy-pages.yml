@@ -1,0 +1,32 @@
+name: Deploy Poster Edition to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      # assets/app is the site root: index.html, christmas.css, JS, and vendor/
+      # are all relative to it, so the project-site URL /<repo>/ works unchanged.
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: assets/app
+      - id: deployment
+        uses: actions/deploy-pages@v4

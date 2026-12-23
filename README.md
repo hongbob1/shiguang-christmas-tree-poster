@@ -1,0 +1,232 @@
+# 拾光圣诞 · 手势粒子树
+
+把合照挂进一棵可以用手势互动的 3D 圣诞树。双手拉开，树上的星光随之散开；左手轻轻一捏，一张照片就会从树上飞到眼前，松手后回到原位。你可以让自己的 AI Agent 换照片、写礼物标题，也可以把松绿暖金的树换成冰雪星蓝。
+
+**[下载圣诞树 Skill（ZIP）](https://github.com/Iris-change/shiguang-christmas-tree/releases/latest/download/shiguang-christmas-tree.zip)** · [查看发布记录](https://github.com/Iris-change/shiguang-christmas-tree/releases)
+
+![拾光圣诞默认画面：暖金星光、松绿色粒子树和金色照片球](docs/preview.jpg)
+
+## 在你的 AI Agent 中使用
+
+1. 下载上方的 `shiguang-christmas-tree.zip`。如果你的 Agent 支持导入 Skill 压缩包，直接导入即可。也可以将 ZIP 解压到 Agent 能访问的文件夹，让它读取其中的 `SKILL.md`。部署到桌面时，Agent 需要能在你的电脑上运行 Python 3。
+2. 在桌面新建一个照片文件夹，放入最多 21 张 JPG、PNG 或 WebP。第一次也可以用默认的 7 颗示例照片球试玩。
+3. 在同一个 Agent 对话里依次发送下面的提示词，把方括号里的内容换成自己的。每做完一步，都可以先看效果再继续。
+
+### ① 部署到桌面
+
+> 用拾光圣诞技能把这棵手势圣诞树部署到我的桌面，启动后直接在浏览器里打开。再帮我建一个快捷启动文件，下次双击就能打开这棵树。
+
+### ② 装进照片，写上标题
+
+> 把我桌面「[照片文件夹名]」里的照片装进圣诞树，每张照片对应一颗球。把首页大标题改成「[礼物标题]」，然后重新打开，让我点一颗照片球看看效果。
+
+### ③ 换成冰雪星蓝
+
+> 照片和标题不变，帮我把圣诞树换成冰雪星蓝主题，刷新给我看看效果。
+
+### ④ 另存一份手机可打开的 HTML
+
+> 把刚改好的冰雪星蓝圣诞树另存为「圣诞礼物.html」，保留标题、全部照片和照片球飞出的效果。把照片和运行资源打进同一个文件，发到手机后，即使电脑关机也能打开。手机上优先做好手指拖动旋转、轻点照片球放大这两个动作。
+>
+> 桌面工程只用于读取配置和照片。把新增文件放在 Skill 目录下的「手机版」文件夹里，保留原工程和桌面启动文件。请测试后告诉我文件位置和手机上的打开方式。如果微信只能预览，或者摄像头手势需要 HTTPS，请说明限制。照片和网页都不要自动上传或发布。
+
+## 怎么玩
+
+在电脑浏览器中点右上角「开启手势」，允许摄像头后就可以开始。首次部署需要联网下载手势模型。用鼠标也能玩：拖动旋转，滚轮缩放，点金色照片球查看照片。
+
+| 动作 | 画面变化 |
+| --- | --- |
+| 双掌拉开 / 双手合十 | 展开 / 收回圣诞树 |
+| 左手捏住 / 松开 | 依次放大照片 / 照片回到树上 |
+| 右手伸出 1、2、3、4 根手指 | 切换圣诞树、星光云、圣诞花环、爱心 |
+
+## 在本机直接运行
+
+安装 Python 3，解压下载的 Skill ZIP，在包含 `SKILL.md` 的目录运行：
+
+```shell
+python -X utf8 scripts/deploy_tree.py
+```
+
+macOS 可用 `python3` 替代 `python`。脚本默认部署到桌面的「拾光圣诞」文件夹，启动本地服务并打开浏览器。下次双击桌面的「打开拾光圣诞树」即可。
+
+[SKILL.md](SKILL.md) 列出了照片、配色和光效参数。[scripts/](scripts/) 包含部署和本地服务脚本，[assets/app/](assets/app/) 包含发布版的网页、样式、默认配置和打包后的交互代码。
+
+---
+
+# Poster Edition · 本地运行、验证与部署（2026-12-23）
+
+这一版在保留原项目「照片上传、照片球、捏合查看、四种形态、手势、全屏、质量/光效设置」的前提下，把 Three.js / WebGL 场景改成了「拾光圣诞」海报气质。原始 `app.bundle.js` 与 `vendor/three` **没有改动**；新增的视觉层见 `assets/app/visual-upgrade.js`。
+
+![Poster Edition 桌面效果 1440×900](docs/poster-desktop.png)
+
+![Poster Edition 手机效果 390×844](docs/poster-mobile.png)
+
+## 1. 立即预览
+
+```powershell
+cd assets/app
+python -m http.server 8090 --bind 127.0.0.1
+```
+
+打开 **http://127.0.0.1:8090/** （已在本机实际启动并验证）。
+
+> 原要求优先用 8080；本机 8080 被 Steam 的 `steamwebhelper` CEF 调试服务占用，因此实际改用 **8090**。8080 空闲时可改回 `python3 -m http.server 8080`。
+>
+> 也可以让仓库根目录作为站点根：`python -m http.server 8091` → 打开 **http://127.0.0.1:8091/assets/app/**；根地址 `/` 会跳转到 `assets/app/`。Vercel / CloudBase 推荐直接把 `assets/app` 当作站点根目录。
+
+### 手机怎么用（同一 Wi-Fi）
+
+当前本机预览已改为监听 `0.0.0.0:8090`；手机与电脑连接**同一个 Wi-Fi/路由器**后，扫描 [`deploy/lan-preview-qr.png`](deploy/lan-preview-qr.png)，或在手机浏览器输入：
+
+**http://192.168.1.2:8090/**
+
+（这是当前电脑的局域网 IP；若路由器重新分配 IP，在电脑运行 `ipconfig` 查看「以太网」IPv4，再运行 `node deploy/make-qr.mjs http://<新IP>:8090/ deploy/lan-preview-qr.png`。已从本机验证 `192.168.1.2:8090` 返回 200；当前 Private/Public 防火墙为关闭，手机若打不开，先确认两设备在同一网络、未开启 AP/访客隔离，或允许 Python 通过防火墙。）
+
+**手机上的操作**
+
+| 想做什么 | 手势 / 操作 |
+| --- | --- |
+| 转动看树 | 单指左右/上下拖动；松手有惯性 |
+| 放大/缩小 | 双指捏合/张开 |
+| 看一张回忆 | 轻点金边照片球，或点左下照片缩略图；弹窗内有「上一张 / 下一张」；点 × 关闭 |
+| 换一种形态 | 点底部「圣诞树 / 星光云 / 圣诞花环 / 爱心」；切到其它形态时新海报树层自动隐藏，原项目形态照常 |
+| 放入自己的照片 | 点「＋ 放入我的照片」/「＋ 放入回忆」，从手机相册选择 JPG/PNG/WebP（最多 21 张；只在本地读取，不上传） |
+| 只看画面 | 旋转/拖动/点照片球；「全屏欣赏」隐藏界面（Esc/退出全屏返回） |
+| 摄像头手势 | **必须 HTTPS 或 localhost**。局域网 `http://192.168.1.2:8090` 上触控完全可用，但浏览器不允许手机在非 HTTPS 局域网地址上开摄像头；想要隔空手势请用下一节的 HTTPS 部署（或 HTTPS 隧道）后打开，再点「开启手势」允许摄像头。首次加载 MediaPipe 模型需联网。 |
+
+来源说明：此环境没有系统 `git`，用 GitHub Desktop 自带 git 尝试 `git clone` 时停在 `.git`；改为下载官方 `main` 分支 ZIP（`codeload.github.com`）并解压到本目录，内容与仓库一致；随后已 `git init` 建立本地仓库便于提交部署。
+
+### 路径修复
+
+原 `index.html` 使用 `/christmas.css`、`/vendor/...`、`/app.bundle.js`、`href="/"` 等**站点根绝对路径**，从仓库根或子路径打开会 404。现已全部改为**相对路径**（`./christmas.css`、`./vendor/`、`./app.bundle.js`、`./visual-upgrade.js`、`href="./"`），并修复了被压缩代码里对 `/custom-config.json` 的请求（由视觉层把该请求重写到当前文档目录）。验证结果：从 `assets/app` 根路径和 `/assets/app/` 子路径打开时，所有 CSS、JS、Three.js 模块、配置都 200 加载。
+
+## 2. 权限与运行环境
+
+| 能力 | 说明 |
+| --- | --- |
+| **WebGL2** | 必需。本机 Edge 实测 WebGL2 可用；打开后 Three.js 场景、UnrealBloomPass、自定义 GLSL 着色器全部正常编译，无控制台错误。 |
+| **摄像头（MediaPipe Hands）** | **仅在点击「开启手势」时申请摄像头权限**；权限是 `video`，不申请麦克风。必须运行在 **`http://localhost` / `http://127.0.0.1` 或 HTTPS** 的安全上下文；`http://<局域网IP>` 或 `file://` 下浏览器会拒绝摄像头。 |
+| **首次手势模型** | 首次启用时由 MediaPipe 从 CDN 拉取手部识别模型，需要联网；离线/受限网络会失败，但鼠标/触屏仍可完成拖动、缩放、点击照片球。 |
+| **音频** | 「轻铃音」用 Web Audio（`AudioContext`）合成，不是麦克风录音，不需要麦克风权限；浏览器要求先点击/触摸才会发声。 |
+| **不能 `file://`** | 页面用 ES Module + import map + `fetch`/Worker；`file://` 会被 CORS 限制。请用本地 HTTP 服务器或 HTTPS 静态托管。 |
+
+## 3. 视觉改造内容（已实测）
+
+- **深海军蓝夜空 + 四周暗角**：`scene.background=#040b18`、`FogExp2` 调整、CSS 双层暗角 + 底部压暗；背景中央为青绿→翠绿柔和极光径向辉光（全屏 GLSL 着色器，始终位于树后），并有 4 个低透明度体积雾 Sprite。
+- **祖母绿蓬松松树**：新增 15 层松枝花瓣（每层 10–16 条枝）、约 9,000 颗祖母绿/薄荷/青白星尘、2,000+ 颗边缘毛绒粒子与 6,000+ 条松针线段；树形态下隐藏原先较杂乱的 9 层彩色星屑与旧挂饰。中下层更密，弱化中心树干（原项目树形不变，仅隐藏）。
+- **金色螺旋光带**：从树顶星下方 h=1.03 处起，沿树冠缠绕 **3.25 圈** 到近树底；460 段双面带状 GLSL 流动金带（宽窄呼吸、流波、白热闪点），叠加 1,280 颗顺螺旋向下流动的金粉、74 个局部暖金光晕。
+- **树顶星**：1024px 手绘 Canvas 贴图 + Three.js Sprite；锐利金色线框五角星（双层描边、亮芯）、长/短四角星芒、暖金光晕；加暖金 PointLight，使周围彩球与照片球玻璃反光。原旧星隐藏。
+- **克制的洋气挂饰**：14 颗红漆/香槟金/月银/珍珠光泽球（MeshStandardMaterial + 金属帽）、12 枚六角雪花 Sprite、88 颗暖白小灯串（沿内螺旋）；隐藏原项目礼盒/蝴蝶结/铃铛等 21 件旧挂饰。
+- **发光基座**：980 颗青白/薄荷星尘在树底做双向旋转漩涡；4 层贴地极光雾 + 两盏青绿色点光；保留原项目的椭圆地面与湖面横波倒影。
+- **后期**：复用 `UnrealBloomPass`，参数设为 **strength 0.34 / radius 0.50 / threshold 1.36**；仅 HDR 金带、树顶星、金粉与高 spark 亮粒子触发 Bloom；新增星尘着色器内置按深度变化的 footprint（轻量粒子景深）。
+- **移动端**：窄屏下 `camera.zoom = 0.68` 拉远全景，标题压成 20px 单行、隐藏装饰小字，树顶星/按钮/上传区不再互相压住；按钮、照片缩略图、底部形态栏仍可操作。
+- **可回退**：`?poster=off` 可完全关闭视觉层回到原版（用于排错）；性能不足时可用右下角「流畅画质」切换质量。
+
+### 修改/新增文件
+
+| 文件 | 变更 |
+| --- | --- |
+| `assets/app/index.html` | 全部资源改相对路径；引入 `./visual-upgrade.js`；theme-color `#040b18` |
+| `assets/app/christmas.css` | 末尾追加海军蓝底色、暗角/渐晕、窄屏标题与布局适配（原规则未删） |
+| `assets/app/visual-upgrade.js` | **新增** 全部海报级视觉层（约 750 行：Aurora / 松针 / 金带 / 顶星 / 挂饰 / 雪花 / 基座 / Bloom 调参 / 响应式 / 回退） |
+| `index.html`（仓库根） | **新增** 跳到 `./assets/app/` 的兼容入口 |
+| `.github/workflows/deploy-pages.yml` | **新增** GitHub Pages 自动部署（上传 `assets/app` 为站点根） |
+| `assets/app/vercel.json` | **新增** Vercel 缓存与安全响应头，`cleanUrls` |
+| `deploy/make-qr.mjs` + `deploy/qr.js` + `deploy/local-preview-qr.png` + `deploy/lan-preview-qr.png` | **新增** 本地二维码编码器与 PNG 生成器；已生成 127.0.0.1 本机二维码与 192.168.1.2 局域网手机二维码 |
+| `docs/poster-desktop.png` / `docs/poster-mobile.png` | 新增实测截图 |
+| `README.md` | 追加本部署说明 |
+
+> `app.bundle.js`、`hand-worker.bundle.js`、`vendor/three/**` 均**未修改**，原有照片上传、照片球、手势与形态逻辑保留。
+
+## 4. 三种部署方案
+
+### 4.1 GitHub Pages（推荐，配置已写好）
+
+`.github/workflows/deploy-pages.yml` 会在 push 到 `main` 时，以 **`assets/app` 为站点根**发布（相对路径天然适配 `/<repo>/` 子路径）。首次需在仓库 **Settings → Pages → Source** 选择 **GitHub Actions**。
+
+```powershell
+# 本机已 git init 并提交；只需添加你的远程并推送（需你自己的 GitHub 登录）
+cd shiguang-christmas-tree
+git remote add origin https://github.com/<你的用户名>/<仓库名>.git
+git push -u origin main
+```
+
+推送后打开仓库 **Actions → Deploy Poster Edition to GitHub Pages**，等绿色完成；最终地址为：
+
+```
+https://<你的用户名>.github.io/<仓库名>/
+```
+
+> 若不能推送原仓库，先 Fork；或新建仓库后推送本目录。工作流无需任何 Token 配置（使用仓库内建 `GITHUB_TOKEN` 权限）。
+
+### 4.2 Vercel
+
+**方式 A · CLI（直接部署 `assets/app` 为项目根）**
+
+```powershell
+npm i -g vercel
+vercel login
+cd shiguang-christmas-tree/assets/app
+vercel --prod
+```
+
+或从仓库根：`vercel deploy ./assets/app --prod`（同一效果）。首次会询问项目名/团队；输出 `Production: https://<project>.vercel.app`。
+
+**方式 B · Git 集成**：把仓库推到 GitHub → Vercel Import → **Root Directory 设为 `assets/app`** → Deploy。`assets/app/vercel.json` 已配置：
+`cleanUrls`、`/vendor/*` 一年不可变缓存、`X-Content-Type-Options: nosniff`、`Referrer-Policy: strict-origin-when-cross-origin`。
+
+### 4.3 腾讯云 CloudBase / 静态网站托管
+
+先在 CloudBase 控制台创建环境并**开通静态网站托管**（CLI 只上传，不会替你开通服务）。默认域名形如 `https://<环境ID>.xxx.tcloudbaseapp.com`（以控制台「静态网站托管 → 默认域名」为准）。
+
+```powershell
+npm i -g @cloudbase/cli
+tcb login
+# 整个应用目录上传为站点根（相对路径已适配）
+tcb hosting deploy assets/app -e <你的环境ID>
+# 若新版 CLI 使用 cloudbase：
+cloudbase hosting deploy assets/app -e <你的环境ID>
+# 需要挂到子路径时：
+# tcb hosting deploy assets/app /shiguang -e <你的环境ID>
+```
+
+`deploy_tree.py` 或 `tcb` 无需额外 rewrite 配置；CloudBase 默认支持 HTTPS（摄像头手势必需），静态站点无需配置 CORS（所有 JS/字体/Three.js 均同源本地文件）。
+
+### 4.4 部署二维码
+
+部署拿到最终 HTTPS URL 后，用项目自带零依赖脚本生成高清 PNG（8px 模块、4 模块静区，ECC M，byte 模式）：
+
+```powershell
+node deploy/make-qr.mjs https://<your-final-url>/ deploy/qr-deploy.png
+```
+
+**本次已生成**：`deploy/local-preview-qr.png`，内容为本机预览地址 `http://127.0.0.1:8090/`（仅本机可扫，供当前验证；**不是**公网地址）。
+
+> **公网部署实况（如实说明）**：本机没有 `gh`/`vercel`/`tcb` CLI，也没有 `GITHUB_TOKEN`/`VERCEL_TOKEN`/`CLOUDBASE_*` 凭据，因此**未实际向公网平台上传文件，也没有伪造部署 URL 或公网二维码**。GitHub Pages 工作流、Vercel 配置、CloudBase 命令均已就绪；在有登录态/授权的终端执行上面任一方案后，再运行一次 `make-qr.mjs` 即可得到最终部署链接的二维码。
+
+## 5. 实际验证结果（本机，1440×900 + 390×844）
+
+- `assets/app` 根路径（8090）与仓库根 `/assets/app/`（8091）均可打开；20 个资源全部加载，`custom-config.json` 通过相对路径 200 返回。
+- 无 404、无 CORS、无 Shader 编译错误、无未捕获异常（分别验证了浏览器控制台与 CDP page/console errors）。
+- WebGL2 可用；场景成功捕获：3 个后期 Pass（RenderPass → UnrealBloomPass → OutputPass），Bloom 设定 `0.34 / 0.50 / 1.36`。
+- 形态切换实测：`圣诞树 → 星光云 → 圣诞花环 → 爱心 → 圣诞树`；新视觉层仅在树形态显示，原 9 层在其它形态恢复；截图见 `docs/poster-desktop.png`、`docs/poster-mobile.png`。
+- 照片上传实测：通过 `#photos` 注入 2 张合成图，状态栏回显「已导入 2 张照片，展示 2 张，另有 5 张示例卡片」。
+- 照片交互实测：点击照片球 → `#photo-dialog` 打开，显示正确文件名、`1 / 7` 索引与大图；照片球、拖拽旋转、滚轮缩放仍由原代码处理。
+- `?poster=off` 回退实测：`data-poster-upgrade="off"`，回到原始样式，无报错。
+
+## 6. 常见报错排查
+
+| 现象 | 处理 |
+| --- | --- |
+| 页面 404 / 样式丢失 | 必须访问站点根（`assets/app/`）或 `http://127.0.0.1:8090/`；不要直接双击 `index.html`（`file://`）。若用 nginx，确保 `.js` MIME 为 `text/javascript`（ES Module 会被浏览器拒绝否则）。 |
+| 8080 端口被占用（本机是 Steam CEF） | 改 8090：`python -m http.server 8090`；或结束占用进程后换回 8080。 |
+| 「开启手势」提示无权限 / 没有反应 | 必须用 `localhost`/`127.0.0.1` 或 HTTPS；浏览器地址栏允许摄像头；检查系统隐私-摄像头；首次加载 MediaPipe 模型需要联网；可先用鼠标拖动/滚轮/点击照片球。 |
+| 空白 / 黑色画布 | 需要 WebGL2 与硬件加速；更新 Edge/Chrome 并开启硬件加速；可试 `?poster=off` 判断是否升级层问题；仍失败看控制台 Shader 编译信息（多因 GPU 驱动过旧）。 |
+| 帧率低 | 右下角切「流畅画质」；关闭其它 GPU 标签页；`?poster=off` 回退原版；手机用近两年旗舰设备。 |
+| 照片点击无反应 | 先确保已上传/示例照片已加载；点击黄色/金边照片球或左下缩略图；触摸时请轻点不要长按。 |
+| 部署后只有 HTML / 但 CSS 404 | 部署目录必须包含 `index.html、christmas.css、app.bundle.js、visual-upgrade.js、custom-config.json、hand-worker.bundle.js、vendor/three/**`（即整个 `assets/app`）；不要把 `assets/app` 里的文件拆到仓库根。 |
+| 微信内置浏览器 / 非安全域名 | 摄像头仅在 HTTPS/localhost 生效；部分微信版本对 WebGL/importmap 支持有限，建议系统浏览器打开 HTTPS 链接。 |
+| 样式/JS 仍是旧版 | 强制刷新（Ctrl+F5 / 清站点缓存）；Vercel/CloudBase 更新后刷新 CDN。 |
+
+**本地预览二维码仅本机有效**：`deploy/local-preview-qr.png` → `http://127.0.0.1:8090/`。公网部署完成后请按 4.4 用最终 URL 重新生成。
