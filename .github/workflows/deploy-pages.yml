@@ -22,6 +22,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # GitHub Pages from this network can be slow to serve multi-MB JS/WASM.
+      # Publish the CDN-accelerated entry at / and keep the original local-assets
+      # entry at /index-local.html as a fallback. fast.html is pinned to the
+      # commit whose CSS/JS vendor files live on jsDelivr (92cc1c9).
+      - name: Select accelerated Pages entry (keep local-assets fallback)
+        run: |
+          cp assets/app/index.html assets/app/index-local.html
+          cp assets/app/fast.html assets/app/index.html
       - uses: actions/configure-pages@v5
       # assets/app is the site root: index.html, christmas.css, JS, and vendor/
       # are all relative to it, so the project-site URL /<repo>/ works unchanged.

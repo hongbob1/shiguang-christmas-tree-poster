@@ -66,6 +66,25 @@ macOS 可用 `python3` 替代 `python`。脚本默认部署到桌面的「拾光
 - **部署方式**：使用本机已登录的 GitHub 账号 `hongbob1`（Git Credential Manager 凭据）创建公开仓库并推送 `main`；GitHub Actions run `51323189312` 成功，Pages 工作流以 `assets/app` 为站点根发布；公网地址已从无头 Edge 实际打开验证（HTTP 200、20 个资源加载、视觉层 ready、无控制台错误）。
 - 公网 HTTPS 下可直接点击「开启手势」允许摄像头使用 MediaPipe 手势；同一 Wi-Fi 局域网预览见下一节（触控可用，摄像头受浏览器安全上下文限制）。
 
+### 电脑打不开？已优化为 CDN 加速入口（2026-12-23 晚）
+
+从本机实测：GitHub Pages 直出资源时，HTML 要 ~5 秒，`app.bundle.js` / `three.module.js` 30 秒仍下载不完整；页面总资源 ~2.8MB，所以电脑浏览器很容易一直停在加载中。现已：
+
+- **Pages 根 `/` 自动改用 CDN 加速入口**（工作流把 `fast.html` 复制为发布版 `index.html`）：页面 HTML 仍来自 GitHub Pages（约 9KB），而 CSS、Three.js、主脚本、`visual-upgrade.js` 改从 **jsDelivr GitHub CDN** 加载，并固定到提交 `92cc1c9`；本机实测约 10 秒 ready（此前 >30 秒未完成）。
+- 其他入口：
+  - **gcore CDN 备用**：https://hongbob1.github.io/shiguang-christmas-tree-poster/fast-gcore.html
+  - **原本地资源版回退**（若 jsDelivr 不可用，速度较慢但可等待）：https://hongbob1.github.io/shiguang-christmas-tree-poster/index-local.html
+  - 同机/局域网：`http://127.0.0.1:8090/`、`http://192.168.1.2:8090/`（本地资源全在本机，瞬间打开）
+- 若以后更新 CSS/JS：需要把 `fast.html` / `fast-gcore.html` 里的 `@92cc1c9` 改成新提交 hash，否则 CDN 仍读旧版资源。
+
+### iOS 风格 UI + 已内置手势文件
+
+- **iOS 毛玻璃 UI**（纯 CSS，见 `christmas.css` 末尾 `iOS glass UI layer`）：系统 SF 字体栈（等价 `-apple-system / SF Pro / PingFang SC`）、顶部悬浮毛玻璃导航胶囊、Apple 大标题、暖金胶囊上传按钮、iOS 蓝 `开启手势`、玻璃控制中心（手势指南 / 设置 / 相机窗 / 照片弹窗）、底部玻璃形态 Dock 与页脚、iOS 风格加载 spinner、按压回弹与焦点环。手机版把 7 个照片缩略图做成可横滑的相册胶片条、标题压成一行、整棵树构图拉远。
+- **手势运行库 + 模型已实际放入项目**（不再等部署脚本联网补全）：
+  - `assets/app/vendor/mediapipe/`：`vision_bundle.mjs`、`wasm/vision_wasm_internal.js`、`wasm/vision_wasm_internal.wasm`、`wasm/vision_wasm_module_internal.js`、`wasm/vision_wasm_module_internal.wasm`（`@mediapipe/tasks-vision@1.2.3`，共 ~31MB）
+  - `assets/app/public/models/hand_landmarker.task`（hand landmarker full，7.8MB）
+  - 已用无头 Edge 虚拟摄像头实测：点「开启手势」后状态由“未找到本地手势识别运行库”变为 **“等待手部入画”**、`device: fake_device_0 · 0 只手`、`fps: 3 次/秒`，不再请求外网模型。真实摄像头仍需 HTTPS/localhost 并给浏览器授权；首次手势加载约 38MB 本地模型文件（本机瞬时；公网慢网下可能需要等待缓存）。
+
 ![Poster Edition 桌面效果 1440×900](docs/poster-desktop.png)
 
 ![Poster Edition 手机效果 390×844](docs/poster-mobile.png)
@@ -142,6 +161,9 @@ python -m http.server 8090 --bind 127.0.0.1
 | `.github/workflows/deploy-pages.yml` | **新增** GitHub Pages 自动部署（上传 `assets/app` 为站点根） |
 | `assets/app/vercel.json` | **新增** Vercel 缓存与安全响应头，`cleanUrls` |
 | `deploy/make-qr.mjs` + `deploy/qr.js` + `deploy/local-preview-qr.png` + `deploy/lan-preview-qr.png` + `deploy/public-qr.png` | **新增** 二维码编码器与 PNG 生成器；已生成 127.0.0.1 本机、192.168.1.2 局域网与公网 HTTPS 三张二维码 |
+| `assets/app/fast.html` · `fast-gcore.html` | **新增** CDN 加速入口（固定提交 `92cc1c9`，jsDelivr / gcore）；Pages 工作流以 `fast.html` 作为根 index，同时保留 `index-local.html` 回退 |
+| `assets/app/vendor/mediapipe/**` · `public/models/hand_landmarker.task` | **新增** 本地化 MediaPipe tasks-vision 1.2.3 运行库与手势模型（约 38MB），无需部署脚本联网补全 |
+| `assets/app/christmas.css` | **更新** 追加 `iOS glass UI layer` 毛玻璃风格（desktop + mobile），保留旧样式为回退 |
 | `docs/poster-desktop.png` / `docs/poster-mobile.png` | 新增实测截图 |
 | `README.md` | 追加本部署说明 |
 
@@ -229,6 +251,9 @@ node deploy/make-qr.mjs https://<your-final-url>/ deploy/qr-deploy.png
 - 照片交互实测：点击照片球 → `#photo-dialog` 打开，显示正确文件名、`1 / 7` 索引与大图；照片球、拖拽旋转、滚轮缩放仍由原代码处理。
 - `?poster=off` 回退实测：`data-poster-upgrade="off"`，回到原始样式，无报错。
 - **公网实测（GitHub Pages）**：`https://hongbob1.github.io/shiguang-christmas-tree-poster/` 返回 HTTP 200；无头 Edge + WebGL 打开后 `posterUpgrade=ready`、`shape=tree`、资源数 20、无控制台错误；页面与本地截图一致。
+- **CDN 加速入口实测**：`http://127.0.0.1:8090/fast.html`（CSS/JS 走 jsDelivr 固定版本）无控制台错误、`posterUpgrade=ready`、`shape=tree`；18 个 CDN 资源、主导航约 10.2 秒完成（旧直连资源 30 秒仍未完成）。
+- **手势实测**：无头 Edge 虚拟摄像头（`--use-fake-device-for-media-stream --use-fake-ui-for-media-stream`）点击「开启手势」→ 摄像头开启 → 本地运行库加载成功 → “等待手部入画”，无外网请求；12 项以上 UI 控件与照片交互仍正常。
+- **iOS UI 实测**：1440×900 与 390×844（@2x）`scrollWidth <= innerWidth`；手机 7 张照片缩略图一行展示并可横滑（胶片条宽 334px / 7 项 / overflow-x auto）。
 
 ## 6. 常见报错排查
 
