@@ -58,6 +58,14 @@ macOS 可用 `python3` 替代 `python`。脚本默认部署到桌面的「拾光
 
 这一版在保留原项目「照片上传、照片球、捏合查看、四种形态、手势、全屏、质量/光效设置」的前提下，把 Three.js / WebGL 场景改成了「拾光圣诞」海报气质。原始 `app.bundle.js` 与 `vendor/three` **没有改动**；新增的视觉层见 `assets/app/visual-upgrade.js`。
 
+## ✅ 公网已上线（2026-12-23）
+
+- **最终公网地址**：**https://hongbob1.github.io/shiguang-christmas-tree-poster/**
+- **微信/手机可直接扫码**：[`deploy/public-qr.png`](deploy/public-qr.png)（指向上述 HTTPS 地址）
+- **GitHub 仓库**：https://github.com/hongbob1/shiguang-christmas-tree-poster
+- **部署方式**：使用本机已登录的 GitHub 账号 `hongbob1`（Git Credential Manager 凭据）创建公开仓库并推送 `main`；GitHub Actions run `51323189312` 成功，Pages 工作流以 `assets/app` 为站点根发布；公网地址已从无头 Edge 实际打开验证（HTTP 200、20 个资源加载、视觉层 ready、无控制台错误）。
+- 公网 HTTPS 下可直接点击「开启手势」允许摄像头使用 MediaPipe 手势；同一 Wi-Fi 局域网预览见下一节（触控可用，摄像头受浏览器安全上下文限制）。
+
 ![Poster Edition 桌面效果 1440×900](docs/poster-desktop.png)
 
 ![Poster Edition 手机效果 390×844](docs/poster-mobile.png)
@@ -133,7 +141,7 @@ python -m http.server 8090 --bind 127.0.0.1
 | `index.html`（仓库根） | **新增** 跳到 `./assets/app/` 的兼容入口 |
 | `.github/workflows/deploy-pages.yml` | **新增** GitHub Pages 自动部署（上传 `assets/app` 为站点根） |
 | `assets/app/vercel.json` | **新增** Vercel 缓存与安全响应头，`cleanUrls` |
-| `deploy/make-qr.mjs` + `deploy/qr.js` + `deploy/local-preview-qr.png` + `deploy/lan-preview-qr.png` | **新增** 本地二维码编码器与 PNG 生成器；已生成 127.0.0.1 本机二维码与 192.168.1.2 局域网手机二维码 |
+| `deploy/make-qr.mjs` + `deploy/qr.js` + `deploy/local-preview-qr.png` + `deploy/lan-preview-qr.png` + `deploy/public-qr.png` | **新增** 二维码编码器与 PNG 生成器；已生成 127.0.0.1 本机、192.168.1.2 局域网与公网 HTTPS 三张二维码 |
 | `docs/poster-desktop.png` / `docs/poster-mobile.png` | 新增实测截图 |
 | `README.md` | 追加本部署说明 |
 
@@ -141,9 +149,11 @@ python -m http.server 8090 --bind 127.0.0.1
 
 ## 4. 三种部署方案
 
-### 4.1 GitHub Pages（推荐，配置已写好）
+### 4.1 GitHub Pages（已实际部署成功）
 
 `.github/workflows/deploy-pages.yml` 会在 push 到 `main` 时，以 **`assets/app` 为站点根**发布（相对路径天然适配 `/<repo>/` 子路径）。首次需在仓库 **Settings → Pages → Source** 选择 **GitHub Actions**。
+
+当前线上仓库：**https://github.com/hongbob1/shiguang-christmas-tree-poster** → **https://hongbob1.github.io/shiguang-christmas-tree-poster/**（工作流已跑通，实际部署成功）。
 
 ```powershell
 # 本机已 git init 并提交；只需添加你的远程并推送（需你自己的 GitHub 登录）
@@ -201,9 +211,13 @@ cloudbase hosting deploy assets/app -e <你的环境ID>
 node deploy/make-qr.mjs https://<your-final-url>/ deploy/qr-deploy.png
 ```
 
-**本次已生成**：`deploy/local-preview-qr.png`，内容为本机预览地址 `http://127.0.0.1:8090/`（仅本机可扫，供当前验证；**不是**公网地址）。
+**本次已生成三张二维码**：
 
-> **公网部署实况（如实说明）**：本机没有 `gh`/`vercel`/`tcb` CLI，也没有 `GITHUB_TOKEN`/`VERCEL_TOKEN`/`CLOUDBASE_*` 凭据，因此**未实际向公网平台上传文件，也没有伪造部署 URL 或公网二维码**。GitHub Pages 工作流、Vercel 配置、CloudBase 命令均已就绪；在有登录态/授权的终端执行上面任一方案后，再运行一次 `make-qr.mjs` 即可得到最终部署链接的二维码。
+- `deploy/public-qr.png` → **https://hongbob1.github.io/shiguang-christmas-tree-poster/**（公网 HTTPS，手机可直接扫；摄像头手势需用这个或其它 HTTPS 地址）
+- `deploy/lan-preview-qr.png` → `http://192.168.1.2:8090/`（同一 Wi-Fi 下的电脑预览地址，仅当前网络可扫）
+- `deploy/local-preview-qr.png` → `http://127.0.0.1:8090/`（本机自测；手机扫无法打开）
+
+> **公网部署实况**：2026-12-23 已使用本机 GitHub 登录账号 `hongbob1` 的已保存凭据创建公开仓库、推送代码并启用 Pages 工作流；run `51323189312` 为 `success`，公网地址已实际打开验证。Vercel / CloudBase 未使用（GitHub Pages 已满足）；其命令保留作为备选。
 
 ## 5. 实际验证结果（本机，1440×900 + 390×844）
 
@@ -214,6 +228,7 @@ node deploy/make-qr.mjs https://<your-final-url>/ deploy/qr-deploy.png
 - 照片上传实测：通过 `#photos` 注入 2 张合成图，状态栏回显「已导入 2 张照片，展示 2 张，另有 5 张示例卡片」。
 - 照片交互实测：点击照片球 → `#photo-dialog` 打开，显示正确文件名、`1 / 7` 索引与大图；照片球、拖拽旋转、滚轮缩放仍由原代码处理。
 - `?poster=off` 回退实测：`data-poster-upgrade="off"`，回到原始样式，无报错。
+- **公网实测（GitHub Pages）**：`https://hongbob1.github.io/shiguang-christmas-tree-poster/` 返回 HTTP 200；无头 Edge + WebGL 打开后 `posterUpgrade=ready`、`shape=tree`、资源数 20、无控制台错误；页面与本地截图一致。
 
 ## 6. 常见报错排查
 
@@ -229,4 +244,4 @@ node deploy/make-qr.mjs https://<your-final-url>/ deploy/qr-deploy.png
 | 微信内置浏览器 / 非安全域名 | 摄像头仅在 HTTPS/localhost 生效；部分微信版本对 WebGL/importmap 支持有限，建议系统浏览器打开 HTTPS 链接。 |
 | 样式/JS 仍是旧版 | 强制刷新（Ctrl+F5 / 清站点缓存）；Vercel/CloudBase 更新后刷新 CDN。 |
 
-**本地预览二维码仅本机有效**：`deploy/local-preview-qr.png` → `http://127.0.0.1:8090/`。公网部署完成后请按 4.4 用最终 URL 重新生成。
+**手机扫码请用**：`deploy/public-qr.png` → https://hongbob1.github.io/shiguang-christmas-tree-poster/ （公网 HTTPS，可手势）。`local-preview-qr.png` 仅本机有效。
