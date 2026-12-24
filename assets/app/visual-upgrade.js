@@ -32,6 +32,16 @@ try {
 } catch (e) {}
 
 const SG = (window.__SG = window.__SG || { scenes: [], passes: [], ready: false });
+// Collapsible photo album tab (built early so the thumbnail row is tucked away
+// from the first paint instead of covering the tree). Skipped in ?poster=off.
+if (new URLSearchParams(location.search).get('poster') !== 'off') {
+  const bootTray = () => {
+    try { SG.photoTray = initPhotoTray(); } catch (e) { SG._trayErr = String(e && e.stack || e); console.warn('[poster] photo tray', e); }
+  };
+  SG._trayReadyState = document.readyState;
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bootTray, { once: true });
+  else bootTray();
+}
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -806,11 +816,128 @@ function applyUpgrade() {
     const n = hidePhotoSparkles();
     if (n >= 7 || ++sparklePolls >= 24) clearInterval(sparkleTimer);
   }, 300);
+  try { if (!document.getElementById('photo-cluster')) SG.photoTray = initPhotoTray(); } catch (e) { SG._trayErr = String(e && e.stack || e); console.warn('[poster] photo tray', e); }
   try { initPhotoCinema(); } catch (e) { console.warn('[poster] photo cinema', e); }
 
   window.__POSTER = { scene, camera, renderer, aurora, treeGroup, fir, ribbon, star, ornaments, snow, base, tuneBloom, get shape() { return document.querySelector('.shape-dock button.selected')?.dataset.shape || 'tree'; }, get photoSparklesHidden() { return photoSparklesHidden; } };
   document.documentElement.dataset.posterUpgrade = 'ready';
 }
+
+/* ---------------------------- photo album tab ----------------------------- */
+// Collapsible "peek-a-boo" photo tray: a compact glass pill sits where the
+// upload button / thumbnail circles were. Tapping springs the tray open;
+// choosing a photo, clicking elsewhere, Esc, upload completion, fullscreen or
+// opening the photo dialog tucks it away again so the tree stays unobstructed.
+function initPhotoTray() {
+  const intro = document.querySelector('.intro');
+  if (!intro) return null;
+  if (document.getElementById('photo-cluster')) {
+    return { open() {}, close() {}, toggle() {}, isOpen: () => document.getElementById('photo-cluster').classList.contains('open') };
+  }
+  const upload = intro.querySelector(':scope > .upload-button');
+  const input = intro.querySelector(':scope > #photos');
+  const status = intro.querySelector(':scope > #photo-status');
+  const shortcuts = intro.querySelector(':scope > #photo-shortcuts');
+  if (!upload || !shortcuts) return null;
+
+  const cluster = document.createElement('div');
+  cluster.id = 'photo-cluster';
+  cluster.className = 'photo-cluster';
+
+  const tab = document.createElement('button');
+  tab.id = 'photo-tab';
+  tab.type = 'button';
+  tab.setAttribute('aria-expanded', 'false');
+  tab.setAttribute('aria-controls', 'photo-tray');
+  tab.innerHTML =
+    '<span class="photo-tab-glyph" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4" width="17" height="16" rx="4.2"/><circle cx="9" cy="10" r="1.5" fill="currentColor" stroke="none"/><path d="M4.8 17.4l4.9-4.3 3.2 2.8 2.7-2.2 3.8 3.5"/></svg></span>' +
+    '<span class="photo-tab-label">回忆相册</span>' +
+    '<span id="photo-count" class="photo-tab-count" hidden>0</span>' +
+    '<span class="photo-tab-chevron" aria-hidden="true"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3.8 6l4.2 4.2L12.2 6"/></svg></span>';
+
+  const tray = document.createElement('div');
+  tray.id = 'photo-tray';
+  tray.className = 'photo-tray';
+  tray.setAttribute('aria-hidden', 'true');
+  const inner = document.createElement('div');
+  inner.className = 'photo-tray-inner';
+  tray.appendChild(inner);
+  const body = document.createElement('div');
+  body.className = 'photo-tray-body';
+  inner.appendChild(body);
+
+  upload.parentNode.insertBefore(cluster, upload);
+  for (const node of [upload, input, status, shortcuts]) if (node) body.appendChild(node);
+  cluster.append(tab, tray);
+
+  const countEl = tab.querySelector('#photo-count');
+  const labelEl = tab.querySelector('.photo-tab-label');
+  let open = false;
+  let hideTimer = 0;
+  let lastCount = -1;
+  const narrow = () => window.innerWidth <= 760;
+
+  function updateCount() {
+    const n = shortcuts.children.length;
+    countEl.textContent = String(n);
+    countEl.hidden = n === 0;
+    if (lastCount >= 0 && n !== lastCount && n > 0) {
+      try {
+        countEl.animate([
+          { transform: 'scale(.55)', opacity: .35 },
+          { transform: 'scale(1.16)', opacity: 1, offset: .65 },
+          { transform: 'scale(1)', opacity: 1 },
+        ], { duration: 340, easing: 'cubic-bezier(.2,.9,.25,1.2)' });
+      } catch (e) {}
+    }
+    lastCount = n;
+    tab.setAttribute('aria-label', '回忆相册，共 ' + n + ' 张，' + (open ? '点击收起' : '点击展开'));
+  }
+  function setOpen(next, focusTab) {
+    clearTimeout(hideTimer);
+    open = !!next;
+    cluster.classList.toggle('open', open);
+    cluster.dataset.state = open ? 'open' : 'closed';
+    tab.setAttribute('aria-expanded', String(open));
+    tray.setAttribute('aria-hidden', String(!open));
+    try { tray.inert = !open; } catch (e) {}
+    labelEl.textContent = open ? (narrow() ? '收起' : '收起相册') : (narrow() ? '相册' : '回忆相册');
+    updateCount();
+    if (!open && focusTab) { try { tab.focus({ preventScroll: true }); } catch (e) {} }
+  }
+  const close = (focusTab) => { if (open) setOpen(false, focusTab); };
+  tab.addEventListener('click', (e) => { e.stopPropagation(); setOpen(!open); });
+  // Choosing a thumbnail collapses immediately; the photo dialog takes over.
+  shortcuts.addEventListener('click', (e) => { if (e.target && e.target.closest('button')) hideTimer = setTimeout(() => close(), 80); }, true);
+  // After an upload the status message stays readable briefly, then tucks in.
+  if (input) input.addEventListener('change', () => { hideTimer = setTimeout(() => close(), 1000); });
+  // Tapping anywhere outside the pill/tray puts the album away.
+  document.addEventListener('pointerdown', (e) => {
+    if (open && e.target && !cluster.contains(e.target)) close();
+  }, true);
+  document.addEventListener('keydown', (e) => {
+    if (!open || e.key !== 'Escape') return;
+    const dialog = document.getElementById('photo-dialog');
+    if (dialog && dialog.open) return;
+    close(true);
+    e.stopPropagation();
+  }, true);
+  document.addEventListener('fullscreenchange', () => { if (document.fullscreenElement && open) close(); });
+  window.addEventListener('resize', () => {
+    if (!open) labelEl.textContent = narrow() ? '相册' : '回忆相册';
+    updateCount();
+  });
+  if (window.MutationObserver) new MutationObserver(updateCount).observe(shortcuts, { childList: true });
+  updateCount();
+  setOpen(false);
+  return {
+    open: () => setOpen(true),
+    close,
+    toggle: () => setOpen(!open),
+    isOpen: () => open,
+  };
+}
+
 
 /* ----------------------------- photo cinema ------------------------------- */
 // The app already ships rich open / close / swap WAAPI transitions; they are
@@ -904,6 +1031,7 @@ function initPhotoCinema() {
       if (dialog.open) {
         openAt = performance.now();
         pendingDir = 0;
+        try { if (SG.photoTray) SG.photoTray.close(); } catch (e) {}
         setTimeout(preloadNeighbours, 250);
       } else if (img) {
         lastSrc = img.src || '';

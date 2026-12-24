@@ -94,13 +94,25 @@ macOS 可用 `python3` 替代 `python`。脚本默认部署到桌面的「拾光
 - **新增过渡**：iOS 风格毛玻璃背景 + backdrop 淡入、照片帧星点闪动、上一张/下一张方向性图片与标题/索引滑入（420/300/260ms）、手机单指左右滑切换、相邻图片预加载；关闭沿用原应用的 900ms 收束动画（实测约 624ms 完成）。
 - 实测动画：打开时运行 `photo-dialog` 900ms、`photo-glass` 900ms 等动画；下一张后 `photo-index` 更新为 `2 / 7`、`photo-title` 更新为 `小小回忆`，并运行 `large-photo:420` / `photo-title:300` / `photo-index:260`；手机 390×844 下对话框 306×449 完全在屏内；电脑单文件版 `file://` 同样生效。
 
+### 回忆相册「弹开 / 收入」+ 动画优化（2026-12-24）
+
+- 原 `.intro` 里的「放入我的照片」按钮 + 提示文字 + 7 个照片圆圈始终占位；手机端正好压在树冠和顶星上，影响看树。现在它们被收进一枚 iOS 玻璃胶囊 **`回忆相册 · 7`**（手机端显示 **`相册 · 7`**），默认**收入**，只露 124×38（手机）/ 167×42（桌面）的小胶囊，圣诞树完全露出。
+- 点击胶囊：托盘以 **弹簧缓动** 弹开（`grid-template-rows` 0→1fr + `translate3d(-10px→0) scale(.94→1)` + opacity，460ms `cubic-bezier(.18,.9,.24,1.12)`）；箭头旋转 180°，徽标变成暖金色，内部含「＋ 放入我的照片」、提示文字与 7 个可横滑的照片圆圈。实测桌面托盘 368×145、手机托盘 366×137，7 个圆全部在屏内、无横向溢出。
+- **自动收入**（防止再次遮挡）：选中一张照片后 80ms 收起并打开照片；上传完成后保留状态提示约 1s 后收起；点击胶囊/托盘之外的任意位置、按 Esc、进入全屏、或从别处打开照片弹窗时，都会自动收起。`tray.inert` + `aria-expanded` / `aria-hidden` 同步，键盘可操作（Esc 收起后焦点回到胶囊）。
+- **动画优化**：仅对 transform / opacity / visibility / 短 grid-row 做过渡；`will-change` 仅限托盘，内部 `translateZ(0)`，关闭时 `visibility` 延迟到动画结束；徽标数字变化带 340ms pop，胶囊/图标/箭头均有 180–380ms 的按压缩放与旋转；展开/收起全过程无 longtask（实测 `[]`）。
+- 上传仍正常：注入 2 张测试图，状态更新为「已导入 2 张照片，展示 2 张，另有 5 张示例卡片」，徽标仍为 7（2 张新图 + 5 张示例），计数由 MutationObserver 实时更新。
+
+![相册收起 · 电脑 1440×900](docs/poster-desktop.png)
+
+![相册弹开 · 电脑 1440×900](docs/poster-album-open-desktop.png)
+
+![相册收起 · 手机 390×844](docs/poster-mobile.png)
+
+![相册弹开 · 手机 390×844](docs/poster-album-open-mobile.png)
+
 ![照片展示 · 电脑 1440×900](docs/poster-photo-desktop.png)
 
 ![照片展示 · 手机 390×844](docs/poster-photo-mobile.png)
-
-![Poster Edition 桌面效果 1440×900](docs/poster-desktop.png)
-
-![Poster Edition 手机效果 390×844](docs/poster-mobile.png)
 
 ## 1. 立即预览
 
@@ -191,10 +203,12 @@ python -m http.server 8090 --bind 127.0.0.1
 | `assets/app/vendor/mediapipe/**` · `public/models/hand_landmarker.task` | **新增** 本地化 MediaPipe tasks-vision 1.2.3 运行库与手势模型（约 38MB），无需部署脚本联网补全 |
 | `assets/app/christmas.css` | **更新** 追加 `iOS glass UI layer` 毛玻璃风格（desktop + mobile），保留旧样式为回退 |
 | `assets/app/visual-upgrade.js` | **更新** 照片展示优化：隐藏触发 shader 编译的 3D 星芒、matchMedia 过渡 opt-in、方向性切图动画、相邻预加载、滑动切换、CSS 星芒 |
+| `assets/app/visual-upgrade.js` | **更新** 可折叠「回忆相册」胶囊 `initPhotoTray`：默认收入、弹簧弹开、自动收起、计数徽标、aria/inert、Esc/外部点击/全屏联动 |
+| `assets/app/christmas.css` | **更新** 追加 `Photo album tab` 段落：玻璃胶囊、弹簧托盘、箭头/徽标动效、手机紧凑布局（保留原 iOS 样式） |
 | `assets/app/christmas.css` | **更新** 追加 `Photo cinema` 段落：对话 backdrop 模糊/淡入、星点/扫光/按钮反馈；移除照片展示的 reduced-motion 跳过 |
 | `拾光圣诞-电脑单文件版.html` · `../电脑版-拾光圣诞.html` | **新增** 电脑离线单文件版 HTML（1.15MB）：内联 CSS/JS/Three.js，双击即开；照片上传、视觉层、iOS UI 均保留 |
 | `打开电脑版-带手势.bat` · `launch-desktop-gesture.ps1` | **新增** 电脑带手势启动器：复用/启动 127.0.0.1:8090 本地服务器并打开浏览器（localhost 允许摄像头，读取本地 MediaPipe 模型） |
-| `docs/poster-desktop.png` / `docs/poster-mobile.png` / `docs/poster-photo-desktop.png` / `docs/poster-photo-mobile.png` | 新增实测截图（含照片展示动画后状态） |
+| `docs/poster-desktop.png` / `docs/poster-mobile.png` / `docs/poster-album-open-*.png` / `docs/poster-photo-*.png` | 实测截图：相册收起 / 弹开、照片展示、iOS UI |
 | `README.md` | 追加本部署说明 |
 
 > `app.bundle.js`、`hand-worker.bundle.js`、`vendor/three/**` 均**未修改**，原有照片上传、照片球、手势与形态逻辑保留。
@@ -289,6 +303,8 @@ node deploy/make-qr.mjs https://<your-final-url>/ deploy/qr-deploy.png
 - **电脑单文件版实测（`file://`）**：`电脑版-拾光圣诞.html` 直接打开：`title=拾光圣诞 · 电脑单文件版`、`posterUpgrade=ready`、`shape=tree`，`localResources=0` / `ext=[]`（无任何外部请求、无控制台错误）；注入 2 张测试图后状态栏正确显示「已导入 2 张照片…」，缩略图 7 张；点击「开启手势」显示离线模式提示并转介到启动器。
 - **照片展示卡顿修复实测**：修复前首次打开照片 longtask `[961, 84]ms`、programs 31→33；修复后 longtask `[]`、programs 31→31；`photoSparklesHidden=7`。下一张/关闭/重开与电脑单文件版均无长任务。
 - **照片过渡动画实测**：在 `prefers-reduced-motion: reduce` 的默认无头环境下（未传 `--motion`）也被 opt-in 启用：打开出现 `photo-dialog 900ms`、`photo-glass 900ms` 等动画；切图运行 `large-photo 420ms`、`photo-title 300ms`、`photo-index 260ms`；关闭约 624ms 完成并变回 `open:false`；无控制台错误。
+- **相册弹开/收入实测**：桌面初始 `aria=false`、`trayH=2px`、`visibility:hidden`、`inert=true`，胶囊 167×42；点击后 650ms 变为 `open=true`、托盘 368×145，7 个缩略图 x=103…431；手机初始胶囊 124×38 @ (18,144)，展开托盘 366×137、7 圆 x=32…360，均无横向溢出。选择缩略图后 80ms 自动收起且 `dialog.open=true`；外部 `pointerdown`、Esc 均自动收起；展开/收起期间 longtask `[]`。
+- **相册上传实测**：注入 2 张测试图后徽标/状态正确（7 张：2 张新图 + 5 张示例），收起状态仍可完成上传，托盘自动收入；未破坏原缩略图点击与照片弹窗。
 - **iOS UI 实测**：1440×900 与 390×844（@2x）`scrollWidth <= innerWidth`；手机 7 张照片缩略图一行展示并可横滑（胶片条宽 334px / 7 项 / overflow-x auto）。
 
 ## 6. 常见报错排查

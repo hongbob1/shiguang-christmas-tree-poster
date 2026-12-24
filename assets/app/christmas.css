@@ -485,3 +485,92 @@ dialog .photo-frame { border-radius: 22px !important; overflow: hidden; }
 @media (max-width: 760px) {
   #photo-dialog::backdrop { -webkit-backdrop-filter: blur(6px) !important; backdrop-filter: blur(6px) !important; }
 }
+
+/* ==========================================================================
+   Photo album tab · 弹开 / 收入式照片相册（2026-12-24）
+   A compact glass pill replaces the always-visible upload button + hint +
+   thumbnail circles. Tap to spring a frosted tray open; it tucks itself away
+   automatically on photo choice, upload completion, outside tap, Esc, full
+   screen or when the photo dialog opens — so the tree stays unobstructed.
+   Animation uses only transform / opacity / visibility on the tray content and
+   a short grid-row reveal; transform + opacity are compositor friendly.
+   ========================================================================== */
+#photo-cluster { position: relative; z-index: 9; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; pointer-events: none; margin-top: 2px; }
+#photo-cluster > * { pointer-events: auto; }
+#photo-tab {
+  display: inline-flex; align-items: center; gap: 9px; height: 42px; padding: 0 13px 0 8px;
+  border-radius: 999px !important; cursor: pointer; -webkit-appearance: none; appearance: none;
+  background: linear-gradient(180deg, rgba(35, 51, 76, .76), rgba(13, 23, 39, .66)) !important;
+  border: 1px solid rgba(255, 255, 255, .17) !important;
+  color: #f6f8fc !important; font-size: 12.5px !important; font-weight: 600 !important; letter-spacing: .2px;
+  box-shadow: 0 16px 38px rgba(0, 0, 0, .34), inset 0 1px 0 rgba(255, 255, 255, .16) !important;
+  -webkit-backdrop-filter: blur(26px) saturate(170%); backdrop-filter: blur(26px) saturate(170%);
+  transition: transform .18s cubic-bezier(.2, .8, .2, 1), background .24s ease, border-color .24s ease, box-shadow .24s ease !important;
+  -webkit-tap-highlight-color: transparent;
+}
+#photo-tab:hover { background: linear-gradient(180deg, rgba(45, 65, 96, .84), rgba(18, 30, 50, .76)) !important; border-color: rgba(255, 255, 255, .26) !important; }
+#photo-tab:active { transform: scale(.955); }
+#photo-cluster.open #photo-tab { box-shadow: 0 14px 36px rgba(0, 0, 0, .38), 0 0 0 1px rgba(255, 230, 180, .10), inset 0 1px 0 rgba(255, 255, 255, .18) !important; }
+.photo-tab-glyph {
+  width: 28px; height: 28px; border-radius: 9px; display: inline-grid; place-items: center; flex: none;
+  color: #20160a; background: linear-gradient(145deg, #ffe9bb, #d8ae69);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .7), 0 4px 10px rgba(0, 0, 0, .28);
+}
+.photo-tab-glyph svg { width: 17px; height: 17px; }
+.photo-tab-label { white-space: nowrap; }
+.photo-tab-count {
+  display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px;
+  border-radius: 999px; background: rgba(255, 255, 255, .11); border: 1px solid rgba(255, 255, 255, .12);
+  color: rgba(247, 250, 255, .9); font-size: 10px; font-weight: 600; line-height: 1;
+  font-variant-numeric: tabular-nums; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08);
+  transition: background .24s ease, color .24s ease, border-color .24s ease;
+}
+.photo-cluster.open .photo-tab-count { background: rgba(255, 226, 170, .20); color: #ffe9bd; border-color: rgba(255, 231, 186, .24); }
+.photo-tab-glyph, .photo-tab-count { transform-origin: 50% 50%; }
+.photo-tab-chevron { display: inline-grid; place-items: center; width: 16px; height: 16px; color: rgba(232, 243, 255, .62); transition: transform .38s cubic-bezier(.2, .9, .25, 1.25), color .24s ease; }
+.photo-cluster.open .photo-tab-chevron { transform: rotate(180deg); color: #ffe7b5; }
+
+.photo-tray {
+  width: min(368px, calc(100vw - 24px));
+  display: grid; grid-template-rows: 0fr; opacity: 0; visibility: hidden;
+  transform: translate3d(0, -10px, 0) scale(.94); transform-origin: top left;
+  pointer-events: none; margin-top: -2px;
+  transition: grid-template-rows .46s cubic-bezier(.18, .9, .24, 1.12), opacity .24s ease, transform .46s cubic-bezier(.18, .9, .24, 1.12), visibility 0s linear .46s;
+  will-change: transform, opacity;
+}
+.photo-cluster.open .photo-tray {
+  grid-template-rows: 1fr; opacity: 1; visibility: visible; transform: translate3d(0, 0, 0) scale(1); pointer-events: auto;
+  transition: grid-template-rows .46s cubic-bezier(.18, .9, .24, 1.12), opacity .2s ease, transform .46s cubic-bezier(.18, .9, .24, 1.12), visibility 0s linear 0s;
+}
+.photo-tray-inner {
+  overflow: hidden; min-height: 0; padding: 0; border-radius: 24px;
+  background: linear-gradient(180deg, rgba(28, 42, 64, .86), rgba(11, 20, 34, .90));
+  border: 1px solid rgba(255, 255, 255, .15);
+  box-shadow: 0 26px 64px rgba(0, 0, 0, .48), inset 0 1px 0 rgba(255, 255, 255, .13);
+  -webkit-backdrop-filter: blur(30px) saturate(170%); backdrop-filter: blur(30px) saturate(170%);
+  transform: translateZ(0);
+}
+.photo-tray-body { padding: 14px 16px 13px; }
+.photo-tray .upload-button { padding: 9px 16px !important; font-size: 12px !important; }
+.photo-tray #photo-status { margin-top: 8px !important; max-width: none !important; font-size: 10px !important; line-height: 1.55 !important; min-height: 1.55em; color: rgba(224, 237, 252, .58) !important; }
+.photo-tray #photo-shortcuts {
+  max-width: 100% !important; max-height: none !important; flex-wrap: nowrap !important;
+  overflow-x: auto !important; overflow-y: hidden !important; gap: 8px !important;
+  margin-top: 9px !important; padding: 2px 0 4px !important; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+}
+.photo-tray #photo-shortcuts::-webkit-scrollbar { display: none; }
+.photo-tray #photo-shortcuts button { flex: 0 0 auto; width: 40px !important; height: 40px !important; }
+
+@media (max-width: 760px) {
+  #photo-cluster { margin-top: 3px; gap: 7px; }
+  #photo-tab { height: 38px !important; gap: 7px; padding: 0 11px 0 7px !important; font-size: 12px !important; }
+  .photo-tab-glyph { width: 24px; height: 24px; border-radius: 8px; }
+  .photo-tab-glyph svg { width: 15px; height: 15px; }
+  .photo-tab-count { min-width: 19px; height: 19px; padding: 0 5px; }
+  .photo-tray-inner { border-radius: 22px; }
+  .photo-tray-body { padding: 12px 13px 11px; }
+  .photo-tray .upload-button { padding: 8px 14px !important; }
+  .photo-tray #photo-status { font-size: 9px !important; }
+  .photo-tray #photo-shortcuts { gap: 8px !important; }
+  .photo-tray #photo-shortcuts button { width: 40px !important; height: 40px !important; }
+}
