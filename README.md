@@ -70,12 +70,12 @@ macOS 可用 `python3` 替代 `python`。脚本默认部署到桌面的「拾光
 
 从本机实测：GitHub Pages 直出资源时，HTML 要 ~5 秒，`app.bundle.js` / `three.module.js` 30 秒仍下载不完整；页面总资源 ~2.8MB，所以电脑浏览器很容易一直停在加载中。现已：
 
-- **Pages 根 `/` 自动改用 CDN 加速入口**（工作流把 `fast.html` 复制为发布版 `index.html`）：页面 HTML 仍来自 GitHub Pages（约 9KB），而 CSS、Three.js、主脚本、`visual-upgrade.js` 改从 **jsDelivr GitHub CDN** 加载，并固定到包含照片优化的远端提交 `c59b4f7`。实测：本机 `fast.html` 约 10.2 秒 ready；公网首次冷缓存 56.6 秒、再次访问（CDN 热）约 11.7 秒；旧版直连 30 秒仍未下载完一个主脚本。第一次打开慢的话请保持页面等待/刷新一次，或直接用本机 `127.0.0.1:8090`（瞬时）。
+- **Pages 根 `/` 自动改用 CDN 加速入口**（工作流把 `fast.html` 复制为发布版 `index.html`）：页面 HTML 仍来自 GitHub Pages（约 9KB），而 CSS、Three.js、主脚本、`visual-upgrade.js` 改从 **jsDelivr GitHub CDN** 加载，并固定到包含照片优化的远端提交 `a981df4`。实测：本机 `fast.html` 约 10.2 秒 ready；公网首次冷缓存 56.6 秒、再次访问（CDN 热）约 11.7 秒；旧版直连 30 秒仍未下载完一个主脚本。第一次打开慢的话请保持页面等待/刷新一次，或直接用本机 `127.0.0.1:8090`（瞬时）。
 - 其他入口：
   - **gcore CDN 备用**：https://hongbob1.github.io/shiguang-christmas-tree-poster/fast-gcore.html
   - **原本地资源版回退**（若 jsDelivr 不可用，速度较慢但可等待）：https://hongbob1.github.io/shiguang-christmas-tree-poster/index-local.html
   - 同机/局域网：`http://127.0.0.1:8090/`、`http://192.168.1.2:8090/`（本地资源全在本机，瞬间打开）
-- 若以后更新 CSS/JS：需要把 `fast.html` / `fast-gcore.html` 里的 `@c59b4f7` 改成新提交 hash（而且该提交必须已推到 GitHub，jsDelivr 只能读取远端提交），否则 CDN 仍读旧版资源；`sw.js` 里的手势资源 pin 仍是 `@92cc1c9`。
+- 若以后更新 CSS/JS：需要把 `fast.html` / `fast-gcore.html` 里的 `@a981df4` 改成新提交 hash（而且该提交必须已推到 GitHub，jsDelivr 只能读取远端提交），否则 CDN 仍读旧版资源；`sw.js` 里的手势资源 pin 仍是 `@92cc1c9`。
 - **CDN 手势路径修复（sw.js）**：当 `app.bundle.js` 从 jsDelivr 加载时，它会把手势运行库解析到 jsDelivr 根路径 `/vendor/mediapipe/...`（404）。CDN 加速入口会注册 `sw.js`，把 `vendor/mediapipe/*`、`public/models/*`、`hand-worker.bundle.js` 透明重写到 `@92cc1c9/assets/app/...` 并缓存；失败时回退同源。本机 `fast.html` + 虚拟摄像头实测：加载完成后进入“等待手部入画”、fps 2 次/秒，手势链路可用。
 
 ### iOS 风格 UI + 已内置手势文件
@@ -199,7 +199,7 @@ python -m http.server 8090 --bind 127.0.0.1
 | `.github/workflows/deploy-pages.yml` | **新增** GitHub Pages 自动部署（上传 `assets/app` 为站点根） |
 | `assets/app/vercel.json` | **新增** Vercel 缓存与安全响应头，`cleanUrls` |
 | `deploy/make-qr.mjs` + `deploy/qr.js` + `deploy/local-preview-qr.png` + `deploy/lan-preview-qr.png` + `deploy/public-qr.png` | **新增** 二维码编码器与 PNG 生成器；已生成 127.0.0.1 本机、192.168.1.2 局域网与公网 HTTPS 三张二维码 |
-| `assets/app/fast.html` · `fast-gcore.html` · `sw.js` | **新增** CDN 加速入口（当前固定远端提交 `c59b4f7`，jsDelivr / gcore）+ 手势资源重映射 Service Worker（手势资源固定 `92cc1c9`）；Pages 工作流以 `fast.html` 作为根 index，同时保留 `index-local.html` 回退 |
+| `assets/app/fast.html` · `fast-gcore.html` · `sw.js` | **新增** CDN 加速入口（当前固定远端提交 `a981df4`，jsDelivr / gcore）+ 手势资源重映射 Service Worker（手势资源固定 `92cc1c9`）；Pages 工作流以 `fast.html` 作为根 index，同时保留 `index-local.html` 回退 |
 | `assets/app/vendor/mediapipe/**` · `public/models/hand_landmarker.task` | **新增** 本地化 MediaPipe tasks-vision 1.2.3 运行库与手势模型（约 38MB），无需部署脚本联网补全 |
 | `assets/app/christmas.css` | **更新** 追加 `iOS glass UI layer` 毛玻璃风格（desktop + mobile），保留旧样式为回退 |
 | `assets/app/visual-upgrade.js` | **更新** 照片展示优化：隐藏触发 shader 编译的 3D 星芒、matchMedia 过渡 opt-in、方向性切图动画、相邻预加载、滑动切换、CSS 星芒 |
