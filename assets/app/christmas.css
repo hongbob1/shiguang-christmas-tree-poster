@@ -435,3 +435,53 @@ dialog .photo-frame { border-radius: 22px !important; overflow: hidden; }
   #photo-shortcuts::-webkit-scrollbar { display: none; }
   #photo-shortcuts button { flex: 0 0 auto; }
 }
+
+/* ==========================================================================
+   Photo cinema · iOS-style photo showcase transitions (2026-12-24)
+   - open: dialog grows from the clicked thumbnail / orb, image settles,
+     caption rises, a slow glass sheen crosses the frame
+   - prev/next: directional slide + crossfade, caption/index refresh, sheen
+   - close: quick fade/scale back; backdrop fades in parallel (::backdrop)
+   - glints replace the hidden WebGL sparkles (which caused ~0.95s shader
+     compile stalls on the first photo open)
+   ========================================================================== */
+#photo-dialog { transform-origin: 50% 50%; }
+#photo-dialog::backdrop {
+  background: radial-gradient(ellipse at 50% 45%, rgba(8, 18, 30, .50), rgba(2, 7, 13, .78)) !important;
+  -webkit-backdrop-filter: blur(9px) saturate(115%) !important;
+  backdrop-filter: blur(9px) saturate(115%) !important;
+  animation: iosBackdropIn .34s ease-out both;
+}
+#photo-dialog.photo-closing::backdrop { animation: iosBackdropOut .22s ease-in both; }
+@keyframes iosBackdropIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes iosBackdropOut { from { opacity: 1; } to { opacity: 0; } }
+
+#photo-dialog .photo-frame { isolation: isolate; contain: paint; }
+#photo-dialog .photo-frame > img { will-change: transform, opacity; }
+#photo-dialog .ios-photo-sheen {
+  position: absolute; z-index: 4; top: -35%; bottom: -35%; left: 0; width: 42%;
+  pointer-events: none; opacity: 0; transform: translateX(-140%) skewX(-18deg);
+  background: linear-gradient(100deg, transparent 0%, rgba(255,255,255,.04) 30%, rgba(255,242,210,.36) 50%, rgba(255,255,255,.06) 70%, transparent 100%);
+  mix-blend-mode: screen; border-radius: 24px;
+}
+#photo-dialog .ios-photo-glint {
+  position: absolute; z-index: 5; pointer-events: none; aspect-ratio: 1;
+  background: radial-gradient(circle, #fff9e3 0 14%, rgba(255,234,177,.85) 20%, rgba(255,225,160,0) 68%);
+  clip-path: polygon(50% 0, 58% 42%, 100% 50%, 58% 58%, 50% 100%, 42% 58%, 0 50%, 42% 42%);
+  filter: drop-shadow(0 0 6px rgba(255,224,160,.55));
+  opacity: 0; animation: iosGlint 3.8s ease-in-out infinite;
+  transform: translate(-50%, -50%);
+}
+@keyframes iosGlint {
+  0%, 100% { opacity: 0; transform: translate(-50%, -50%) scale(.55) rotate(0deg); }
+  35% { opacity: .62; transform: translate(-50%, -50%) scale(1.08) rotate(28deg); }
+  60% { opacity: .3; transform: translate(-50%, -50%) scale(.86) rotate(45deg); }
+}
+#photo-dialog .photo-caption { will-change: transform, opacity; }
+#photo-dialog .photo-nav button { transition: transform .16s ease, background .2s ease, opacity .2s ease; }
+#photo-dialog .photo-nav button:active { transform: scale(.94); }
+#photo-dialog #close-photo { transition: transform .16s ease, background-color .2s ease, opacity .2s ease; }
+#photo-dialog #close-photo:active { transform: scale(.9); }
+@media (max-width: 760px) {
+  #photo-dialog::backdrop { -webkit-backdrop-filter: blur(6px) !important; backdrop-filter: blur(6px) !important; }
+}

@@ -16,6 +16,21 @@
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 
+/* The photo showcase is an explicit "show me the transition" moment. Several
+   Windows / remote-desktop / headless setups report prefers-reduced-motion:
+   reduce, which made the app's built-in photo open/close transitions instant
+   (the "无过渡动画" problem). Opt the showcase (and the app's short motion
+   effects) into motion while leaving CSS other accessibility behaviour alone. */
+try {
+  const nativeMM = window.matchMedia.bind(window);
+  window.matchMedia = function (query) {
+    if (/prefers-reduced-motion/i.test(String(query))) {
+      return { matches: false, media: String(query), onchange: null, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {}, dispatchEvent() { return false; } };
+    }
+    return nativeMM(query);
+  };
+} catch (e) {}
+
 const SG = (window.__SG = window.__SG || { scenes: [], passes: [], ready: false });
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -65,6 +80,11 @@ if (!SG._fetchHooked) {
     try {
       const raw = typeof input === 'string' ? input : (input && input.url) || '';
       if (raw === '/custom-config.json' || raw.startsWith('/custom-config.json?')) {
+        // Double-clicked desktop single-file edition: file:// cannot fetch, so
+        // answer the optional config locally with the shipped defaults.
+        if (location.protocol === 'file:') {
+          return Promise.resolve(new Response(JSON.stringify({ theme: 'classic', defaultShape: 'tree', lighting: { photoCount: 7 }, photos: [] }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+        }
         input = new URL('custom-config.json', document.baseURI).href;
       }
     } catch (e) {}
@@ -758,8 +778,162 @@ function applyUpgrade() {
   }
   requestAnimationFrame(animate);
 
-  window.__POSTER = { scene, camera, renderer, aurora, treeGroup, fir, ribbon, star, ornaments, snow, base, tuneBloom, get shape() { return document.querySelector('.shape-dock button.selected')?.dataset.shape || 'tree'; } };
+  // --- photo showcase: performance + iOS-style transitions ------------------
+  // Seven tiny gold ShapeGeometry sparkles are made visible only when a photo
+  // opens. Their first draw compiles a new MeshBasicMaterial shader (~0.9s
+  // stall in our software-WebGL profile), so keep them hidden and provide the
+  // glints as cheap DOM/CSS elements inside the photo frame instead.
+  let photoSparklesHidden = 0;
+  const photoSparkleSeen = new WeakSet();
+  const hidePhotoSparkles = () => {
+    let n = 0;
+    try {
+      scene.traverse((o) => {
+        if (!o.isMesh || o.visible || !o.geometry || o.geometry.type !== 'ShapeGeometry' || o.scale.x > .5) return;
+        const m = o.material;
+        if (!m || !m.isMeshBasicMaterial || !m.transparent || m.depthWrite !== false) return;
+        if (photoSparkleSeen.has(o)) { n++; return; }
+        photoSparkleSeen.add(o);
+        try { Object.defineProperty(o, 'visible', { configurable: true, get: () => false, set: () => {} }); n++; } catch (e) {}
+      });
+    } catch (e) {}
+    if (n > photoSparklesHidden) photoSparklesHidden = n;
+    return n;
+  };
+  hidePhotoSparkles();
+  let sparklePolls = 0;
+  const sparkleTimer = setInterval(() => {
+    const n = hidePhotoSparkles();
+    if (n >= 7 || ++sparklePolls >= 24) clearInterval(sparkleTimer);
+  }, 300);
+  try { initPhotoCinema(); } catch (e) { console.warn('[poster] photo cinema', e); }
+
+  window.__POSTER = { scene, camera, renderer, aurora, treeGroup, fir, ribbon, star, ornaments, snow, base, tuneBloom, get shape() { return document.querySelector('.shape-dock button.selected')?.dataset.shape || 'tree'; }, get photoSparklesHidden() { return photoSparklesHidden; } };
   document.documentElement.dataset.posterUpgrade = 'ready';
+}
+
+/* ----------------------------- photo cinema ------------------------------- */
+// The app already ships rich open / close / swap WAAPI transitions; they are
+// simply skipped when the OS reports prefers-reduced-motion. The compatibility
+// shim at the top of this file opts the showcase into those transitions. This
+// layer adds touch swipe, directional image/caption entry, neighbour preload
+// and cheap CSS glints that replace the hidden 3D sparkle meshes.
+function initPhotoCinema() {
+  const dialog = document.getElementById('photo-dialog');
+  if (!dialog || dialog.dataset.iosPhotoCinema === '1') return;
+  dialog.dataset.iosPhotoCinema = '1';
+  const img = document.getElementById('large-photo');
+  const frame = dialog.querySelector('.photo-frame');
+  const titleEl = document.getElementById('photo-title');
+  const idxEl = document.getElementById('photo-index');
+  const nextBtn = document.getElementById('next-photo');
+  const prevBtn = document.getElementById('previous-photo');
+  if (img) img.decoding = 'async';
+  const EASE = 'cubic-bezier(.16,.84,.24,1)';
+  let pendingDir = 0;
+
+  // Small CSS glints: visual stand-ins for the 7 hidden WebGL sparkle meshes.
+  if (frame && !frame.querySelector('.ios-photo-glint')) {
+    [[10, 14, 1], [90, 8, .72], [95, 82, .8], [7, 80, .62], [72, 93, .5], [20, 52, .45]].forEach((g, i) => {
+      const s = document.createElement('i');
+      s.className = 'ios-photo-glint';
+      s.setAttribute('aria-hidden', 'true');
+      s.style.left = g[0] + '%';
+      s.style.top = g[1] + '%';
+      s.style.width = s.style.height = Math.round(10 * g[2]) + 'px';
+      s.style.animationDelay = (i * .31) + 's';
+      frame.appendChild(s);
+    });
+  }
+
+  // Direction of travel for the coming swap: next enters from the right.
+  [[nextBtn, 1], [prevBtn, -1]].forEach(([b, d]) => {
+    if (b) b.addEventListener('click', () => { pendingDir = d; }, true);
+  });
+  document.addEventListener('keydown', (e) => {
+    if (!dialog.open) return;
+    if (e.key === 'ArrowRight') pendingDir = 1;
+    else if (e.key === 'ArrowLeft') pendingDir = -1;
+  }, true);
+
+  // iOS-style one-finger swipe to move between photos.
+  let tsx = 0, tsy = 0, tst = 0;
+  dialog.addEventListener('touchstart', (e) => {
+    if (!e.touches || e.touches.length !== 1) return;
+    tsx = e.touches[0].clientX; tsy = e.touches[0].clientY; tst = performance.now();
+  }, { passive: true });
+  dialog.addEventListener('touchend', (e) => {
+    if (!e.changedTouches || !e.changedTouches.length) return;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - tsx, dy = t.clientY - tsy;
+    if (Math.abs(dx) > 52 && Math.abs(dx) > Math.abs(dy) * 1.6 && performance.now() - tst < 650) {
+      pendingDir = dx < 0 ? 1 : -1;
+      const b = pendingDir === 1 ? nextBtn : prevBtn;
+      if (b) b.click();
+    }
+  }, { passive: true });
+
+  function neighbourSources() {
+    const src = (img && (img.currentSrc || img.src)) || '';
+    const arr = [...document.querySelectorAll('#photo-shortcuts img')].map((i) => i.currentSrc || i.src).filter(Boolean);
+    const i = arr.findIndex((s) => s === src);
+    if (i < 0 || arr.length < 2) return [];
+    return [arr[(i + 1) % arr.length], arr[(i - 1 + arr.length) % arr.length]];
+  }
+  function preloadNeighbours() {
+    try {
+      neighbourSources().forEach((src) => {
+        const im = new Image();
+        im.decoding = 'async';
+        im.src = src;
+        if (im.decode) im.decode().catch(() => {});
+      });
+    } catch (e) {}
+  }
+  document.addEventListener('click', (e) => {
+    if (e.target && e.target.closest && e.target.closest('#photo-shortcuts button')) setTimeout(preloadNeighbours, 220);
+  }, true);
+
+  let lastSrc = img ? (img.src || '') : '';
+  let openAt = 0;
+  let dialogWasOpen = dialog.open;
+  if (window.MutationObserver) {
+    new MutationObserver(() => {
+      if (dialog.open === dialogWasOpen) return;
+      dialogWasOpen = dialog.open;
+      if (dialog.open) {
+        openAt = performance.now();
+        pendingDir = 0;
+        setTimeout(preloadNeighbours, 250);
+      } else if (img) {
+        lastSrc = img.src || '';
+      }
+    }).observe(dialog, { attributes: true, attributeFilter: ['open'] });
+  }
+  if (img) {
+    new MutationObserver(() => {
+      const src = img.src || '';
+      if (src === lastSrc) return;
+      lastSrc = src;
+      // Let the app's own open animation own the first image reveal; only add
+      // directional entry for later swaps (next / prev / gesture / keyboard).
+      if (!dialog.open || performance.now() - openAt < 750) return;
+      const dir = pendingDir;
+      pendingDir = 0;
+      try {
+        img.animate([
+          { opacity: .25, transform: `translateX(${dir * 26}px) scale(.975)` },
+          { opacity: 1, transform: 'translateX(0) scale(1)' },
+        ], { duration: 420, easing: EASE });
+        if (titleEl) titleEl.animate([
+          { opacity: 0, transform: `translateY(${dir ? 6 : 8}px)` },
+          { opacity: 1, transform: 'translateY(0)' },
+        ], { duration: 300, easing: EASE });
+        if (idxEl) idxEl.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' });
+      } catch (e) {}
+      setTimeout(preloadNeighbours, 120);
+    }).observe(img, { attributes: true, attributeFilter: ['src'] });
+  }
 }
 
 // Start the upgrade as soon as the app has built its scene, composer and bloom.

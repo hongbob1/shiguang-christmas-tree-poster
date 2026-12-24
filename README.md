@@ -86,6 +86,18 @@ macOS 可用 `python3` 替代 `python`。脚本默认部署到桌面的「拾光
   - `assets/app/public/models/hand_landmarker.task`（hand landmarker full，7.8MB）
   - 已用无头 Edge 虚拟摄像头实测：点「开启手势」后状态由“未找到本地手势识别运行库”变为 **“等待手部入画”**、`device: fake_device_0 · 0 只手`、`fps: 3 次/秒`，不再请求外网模型。真实摄像头仍需 HTTPS/localhost 并给浏览器授权；首次手势加载约 38MB 本地模型文件（本机瞬时；公网慢网下可能需要等待缓存）。
 
+### 照片展示优化：消除约 0.95 秒卡顿 + 补回 iOS 过渡动画（2026-12-24）
+
+- **卡顿根因（已用 CDP CPU Profile 定位）**：打开照片时，原应用会显示 7 个隐藏的 3D 金色星芒（`ShapeGeometry` + `MeshBasicMaterial`，透明、`depthWrite:false`）；它们第一次渲染会新编译着色器，profile 中 `getShaderInfoLog` 619ms + `getProgramInfoLog` 304ms，导致约 **961ms 长任务**、program 数 31→33。首次打开照片因此像卡死一下。
+- **优化**：在视觉层把 7 个 3D 星芒永久隐藏（改用 6 个廉价 CSS 星芒 `.ios-photo-glint` 保留装饰），并在打开前预加载相邻照片、设置 `img.decoding='async'`。实测打开照片：**longtask `[]`、program 数保持 31→31**，卡顿消失。
+- **无过渡动画的原因**：原应用自带的照片打开/关闭/切图 WAAPI 动画会在系统报告 `prefers-reduced-motion: reduce` 时被整体跳过（Windows“关闭动画”、远程桌面、无头浏览器很常见；此前测试环境正是该状态）。已在 `visual-upgrade.js` 顶部加入针对照片展示的 `matchMedia` opt-in，**即使系统关闭动画，也会播放照片展示的过渡**（原 900ms clip-path/玻璃扫光打开、关闭动画）。
+- **新增过渡**：iOS 风格毛玻璃背景 + backdrop 淡入、照片帧星点闪动、上一张/下一张方向性图片与标题/索引滑入（420/300/260ms）、手机单指左右滑切换、相邻图片预加载；关闭沿用原应用的 900ms 收束动画（实测约 624ms 完成）。
+- 实测动画：打开时运行 `photo-dialog` 900ms、`photo-glass` 900ms 等动画；下一张后 `photo-index` 更新为 `2 / 7`、`photo-title` 更新为 `小小回忆`，并运行 `large-photo:420` / `photo-title:300` / `photo-index:260`；手机 390×844 下对话框 306×449 完全在屏内；电脑单文件版 `file://` 同样生效。
+
+![照片展示 · 电脑 1440×900](docs/poster-photo-desktop.png)
+
+![照片展示 · 手机 390×844](docs/poster-photo-mobile.png)
+
 ![Poster Edition 桌面效果 1440×900](docs/poster-desktop.png)
 
 ![Poster Edition 手机效果 390×844](docs/poster-mobile.png)
@@ -102,6 +114,19 @@ python -m http.server 8090 --bind 127.0.0.1
 > 原要求优先用 8080；本机 8080 被 Steam 的 `steamwebhelper` CEF 调试服务占用，因此实际改用 **8090**。8080 空闲时可改回 `python3 -m http.server 8080`。
 >
 > 也可以让仓库根目录作为站点根：`python -m http.server 8091` → 打开 **http://127.0.0.1:8091/assets/app/**；根地址 `/` 会跳转到 `assets/app/`。Vercel / CloudBase 推荐直接把 `assets/app` 当作站点根目录。
+
+### 电脑版单文件 HTML（双击即开，离线）
+
+**新增可独立拿到任何地方的电脑版 HTML**（1.15MB，CSS / JS / Three.js / 视觉层全部内联，不依赖服务器、CDN 或网络）：
+
+- 项目内：[`拾光圣诞-电脑单文件版.html`](拾光圣诞-电脑单文件版.html)
+- 工作区根（同一份）：`../电脑版-拾光圣诞.html`
+
+双击即可用 Edge/Chrome 打开。已实际用无头 Edge 通过 `file://` 验证：`posterUpgrade=ready`、`shape=tree`、**外部资源请求 0 个**、无控制台错误；照片上传也通过（注入 2 张真实测试图后状态为「已导入 2 张照片，展示 2 张，另有 5 张示例卡片」）。
+
+> 浏览器安全策略不允许 `file://` 页面使用摄像头，所以单文件版点击「开启手势」会显示一句话提示（不会报错）；需要电脑摄像头手势时，请双击 [`打开电脑版-带手势.bat`](打开电脑版-带手势.bat)（工作区根也有同一份，配套 `launch-desktop-gesture.ps1`）。它会先检查 `127.0.0.1:8090` 是否已有预览（有就直接打开），否则用系统 Python 或本机 DSH 运行时启动本地服务器并打开 **http://127.0.0.1:8090/**；`localhost` 属安全上下文，且直接读取本地 `vendor/mediapipe` 与手势模型，手势可用（本机实测「等待手部入画」fps 3）。启动器不需要联网，也不依赖公网。
+
+单文件由 `esbuild` 把 `app.bundle.js` + `visual-upgrade.js` + `three` + addons 压成一个 ESM 并内联；原始 `index.html` 仍保留用于本地服务器、CDN 入口与公网部署。修改样式/脚本后需重新导出该 HTML。
 
 ### 手机怎么用（同一 Wi-Fi）
 
@@ -165,7 +190,11 @@ python -m http.server 8090 --bind 127.0.0.1
 | `assets/app/fast.html` · `fast-gcore.html` · `sw.js` | **新增** CDN 加速入口（固定提交 `92cc1c9`，jsDelivr / gcore）+ 手势资源重映射 Service Worker；Pages 工作流以 `fast.html` 作为根 index，同时保留 `index-local.html` 回退 |
 | `assets/app/vendor/mediapipe/**` · `public/models/hand_landmarker.task` | **新增** 本地化 MediaPipe tasks-vision 1.2.3 运行库与手势模型（约 38MB），无需部署脚本联网补全 |
 | `assets/app/christmas.css` | **更新** 追加 `iOS glass UI layer` 毛玻璃风格（desktop + mobile），保留旧样式为回退 |
-| `docs/poster-desktop.png` / `docs/poster-mobile.png` | 新增实测截图 |
+| `assets/app/visual-upgrade.js` | **更新** 照片展示优化：隐藏触发 shader 编译的 3D 星芒、matchMedia 过渡 opt-in、方向性切图动画、相邻预加载、滑动切换、CSS 星芒 |
+| `assets/app/christmas.css` | **更新** 追加 `Photo cinema` 段落：对话 backdrop 模糊/淡入、星点/扫光/按钮反馈；移除照片展示的 reduced-motion 跳过 |
+| `拾光圣诞-电脑单文件版.html` · `../电脑版-拾光圣诞.html` | **新增** 电脑离线单文件版 HTML（1.15MB）：内联 CSS/JS/Three.js，双击即开；照片上传、视觉层、iOS UI 均保留 |
+| `打开电脑版-带手势.bat` · `launch-desktop-gesture.ps1` | **新增** 电脑带手势启动器：复用/启动 127.0.0.1:8090 本地服务器并打开浏览器（localhost 允许摄像头，读取本地 MediaPipe 模型） |
+| `docs/poster-desktop.png` / `docs/poster-mobile.png` / `docs/poster-photo-desktop.png` / `docs/poster-photo-mobile.png` | 新增实测截图（含照片展示动画后状态） |
 | `README.md` | 追加本部署说明 |
 
 > `app.bundle.js`、`hand-worker.bundle.js`、`vendor/three/**` 均**未修改**，原有照片上传、照片球、手势与形态逻辑保留。
@@ -257,6 +286,9 @@ node deploy/make-qr.mjs https://<your-final-url>/ deploy/qr-deploy.png
   - 本地 `index.html`（全部本地文件）：`摄像头已开启` → `等待手部入画`、fps 3，无外网请求；
   - 本地 `fast.html`（CDN 资源 + SW 重映射手势）：同样进入 `等待手部入画`、fps 2（首个加载包含手势模型缓存）。
 - **iOS UI 与交互**：1440×900 与 390×844 均无横向溢出；手机 7 张缩略图一行横滑（334px / 7 项 / overflow-x auto）；页面、形态切换、照片上传/查看在原逻辑上仍正常工作。
+- **电脑单文件版实测（`file://`）**：`电脑版-拾光圣诞.html` 直接打开：`title=拾光圣诞 · 电脑单文件版`、`posterUpgrade=ready`、`shape=tree`，`localResources=0` / `ext=[]`（无任何外部请求、无控制台错误）；注入 2 张测试图后状态栏正确显示「已导入 2 张照片…」，缩略图 7 张；点击「开启手势」显示离线模式提示并转介到启动器。
+- **照片展示卡顿修复实测**：修复前首次打开照片 longtask `[961, 84]ms`、programs 31→33；修复后 longtask `[]`、programs 31→31；`photoSparklesHidden=7`。下一张/关闭/重开与电脑单文件版均无长任务。
+- **照片过渡动画实测**：在 `prefers-reduced-motion: reduce` 的默认无头环境下（未传 `--motion`）也被 opt-in 启用：打开出现 `photo-dialog 900ms`、`photo-glass 900ms` 等动画；切图运行 `large-photo 420ms`、`photo-title 300ms`、`photo-index 260ms`；关闭约 624ms 完成并变回 `open:false`；无控制台错误。
 - **iOS UI 实测**：1440×900 与 390×844（@2x）`scrollWidth <= innerWidth`；手机 7 张照片缩略图一行展示并可横滑（胶片条宽 334px / 7 项 / overflow-x auto）。
 
 ## 6. 常见报错排查
